@@ -26,6 +26,7 @@ from pokemon_vgc_rl.evaluation.export import (
 )
 
 from pokemon_vgc_rl.evaluation.tournament import (
+    _validate_participants,
     run_round_robin,
     summarize_tournament,
     compute_elo,
@@ -63,6 +64,44 @@ def get_git_metadata() -> dict[str, Any]:
         }
 
 
+def _build_env_config(pool_seed: int) -> dict[str, Any]:
+    """Build the standard evaluation environment configuration."""
+    # Explicitly define environment parameters instead of
+    # relying on defaults that could change in the future.
+    return {
+        "team_size": 3,
+        "max_moves": 4,
+        "n_pool_teams": 16,
+        "pool_seed": pool_seed,
+        "turn_limit": 100,
+        "dense_weight": 0.0,
+        "strict_action_mask": True,
+    }
+
+
+def _build_run_metadata(
+    output_dir: Path, n_pairs: int, seed: int, env_config: dict[str, Any]
+) -> dict[str, Any]:
+    return {
+        "run_id": output_dir.name,
+        "n_pairs": n_pairs,
+        "seed": seed,
+        "environment": env_config,
+        "python_version": platform.python_version(),
+        **get_git_metadata(),
+    }
+
+
+def _prepare_output_dir(output_dir: Path, config: dict[str, Any]) -> None:
+    # Prevent accidental replacement of existing experiments.
+    output_dir.mkdir(parents=True, exist_ok=False)
+
+    export_summary_json(
+        config,
+        output_dir / "config.json",
+    )
+
+
 def run_paired_experiment(
     agent_a: BaseAgent,
     agent_b: BaseAgent,
@@ -75,38 +114,19 @@ def run_paired_experiment(
 
     output_dir = Path(output_dir)
 
-    # Explicitly define environment parameters instead of
-    # relying on defaults that could change in the future.
-    env_config = {
-        "team_size": 3,
-        "max_moves": 4,
-        "n_pool_teams": 16,
-        "pool_seed": pool_seed,
-        "turn_limit": 100,
-        "dense_weight": 0.0,
-        "strict_action_mask": True,
-    }
+    env_config = _build_env_config(pool_seed)
 
     config = {
-        "run_id": output_dir.name,
+        **_build_run_metadata(output_dir, n_pairs, seed, env_config),
         "agent_a": agent_a.name,
         "agent_b": agent_b.name,
+        "agent_a_checkpoint": getattr(agent_a, "checkpoint", None),
+        "agent_b_checkpoint": getattr(agent_b, "checkpoint", None),
         "agent_a_class": type(agent_a).__name__,
         "agent_b_class": type(agent_b).__name__,
-        "n_pairs": n_pairs,
-        "seed": seed,
-        "environment": env_config,
-        "python_version": platform.python_version(),
-        **get_git_metadata(),
     }
 
-    # Prevent accidental replacement of existing experiments.
-    output_dir.mkdir(parents=True, exist_ok=False)
-
-    export_summary_json(
-        config,
-        output_dir / "config.json",
-    )
+    _prepare_output_dir(output_dir, config)
 
     env = Gen7SinglesBattleEnv(**env_config)
 
@@ -156,14 +176,7 @@ def run_tournament_experiment(
 ) -> dict[str, Any]:
     """Run and export a complete round-robin tournament."""
 
-    if len(agents) < 2:
-        raise ValueError("At least two agents are required.")
-
-    if len({agent.name for agent in agents}) != len(agents):
-        raise ValueError("Agent names must be unique.")
-
-    if n_pairs <= 0:
-        raise ValueError("Number of pairs must be positive.")
+    _validate_participants(agents, n_pairs)
 
     if k_factor <= 0:
         raise ValueError("K-factor must be positive.")
@@ -173,48 +186,31 @@ def run_tournament_experiment(
 
     output_dir = Path(output_dir)
 
-    env_config = {
-        "team_size": 3,
-        "max_moves": 4,
-        "n_pool_teams": 16,
-        "pool_seed": pool_seed,
-        "turn_limit": 100,
-        "dense_weight": 0.0,
-        "strict_action_mask": True,
-    }
+    env_config = _build_env_config(pool_seed)
 
     config = {
-        "run_id": output_dir.name,
+        **_build_run_metadata(output_dir, n_pairs, seed, env_config),
         "experiment_type": "round_robin",
         "agents": [
             {
                 "name": agent.name,
+                "checkpoint": getattr(agent, "checkpoint", None),
                 "class": type(agent).__name__,
             }
             for agent in agents
         ],
-        "n_pairs": n_pairs,
-        "seed": seed,
-        "environment": env_config,
         "elo": {
             "initial_rating": initial_rating,
             "k_factor": k_factor,
             "order_seed": order_seed,
         },
-        "python_version": platform.python_version(),
-        **get_git_metadata(),
         "non_transitivity": {
-        "min_margin": min_margin,
+            "min_margin": min_margin,
         },
     }
 
     # Prevent overwriting previous experiments.
-    output_dir.mkdir(parents=True, exist_ok=False)
-
-    export_summary_json(
-        config,
-        output_dir / "config.json",
-    )
+    _prepare_output_dir(output_dir, config)
 
     env = Gen7SinglesBattleEnv(**env_config)
 

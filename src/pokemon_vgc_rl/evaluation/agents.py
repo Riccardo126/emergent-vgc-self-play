@@ -198,6 +198,7 @@ class PPOAgent(BaseAgent):
     ):
         self.model = model  # Stores the trained RL model.
         self.name = name
+        self.checkpoint: str | None = None
 
     # The classmethod decorator allows us to create a PPOAgent
     # directly from a saved checkpoint without manually loading
@@ -206,7 +207,7 @@ class PPOAgent(BaseAgent):
     def from_checkpoint(
         cls,
         path: str | Path,
-        name: str = "ppo",
+        name: str | None = None,
         device: str = "cpu",
     ) -> "PPOAgent":
 
@@ -214,7 +215,9 @@ class PPOAgent(BaseAgent):
         # CPU inference is sufficient for our small MLP.
         model = MaskablePPO.load(path, device=device)
 
-        return cls(model=model, name=name)
+        agent = cls(model=model, name=Path(path).stem if name is None else name)
+        agent.checkpoint = Path(path).name
+        return agent
 
     def select_action(
         self,

@@ -41,7 +41,10 @@ def summarize_battles(
 ) -> dict[str, Any]:
     """Compute aggregate statistics from the side 0 perspective."""
 
-    summary = summarize_outcomes(results)
+    return {**summarize_outcomes(results), **_side0_performance(results)}
+
+
+def _side0_performance(results: list[dict[str, Any]]) -> dict[str, Any]:
 
     rewards = [
         result["total_reward"] for result in results
@@ -51,7 +54,8 @@ def summarize_battles(
         result["turns"] for result in results
     ]  # extract the duration of each battle.
 
-    summary.update({
+    return {
+        "n_battles": len(results),
         "mean_reward": mean(rewards),
         "std_reward": pstdev(rewards),
 
@@ -67,9 +71,7 @@ def summarize_battles(
         "total_fallbacks": sum(
             result["fallback_count"] for result in results
         ),
-    })
-
-    return summary
+    }
 
 def safe_divide(
     numerator: int,
@@ -112,6 +114,7 @@ def summarize_behavior(
     non_status_moves = moves - status_moves
 
     return {
+        "n_battles": len(results),
         "total_turns": turns,
         "total_switches": switches,
         "total_moves": moves,
@@ -189,14 +192,14 @@ def summarize_paired_battles(
         "agent_a": {
             "name": agent_a_records[0]["agent"],
             "outcomes": outcomes_a,
-            "side0_performance": summarize_battles(agent_a_records),
+            "side0_performance": _side0_performance(agent_a_records),
             "behavior": summarize_behavior(agent_a_records),
         },
 
         "agent_b": {
             "name": agent_b_records[0]["agent"],
             "outcomes": outcomes_b,
-            "side0_performance": summarize_battles(agent_b_records),
+            "side0_performance": _side0_performance(agent_b_records),
             "behavior": summarize_behavior(agent_b_records),
         },
     }

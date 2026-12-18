@@ -10,14 +10,7 @@ from pokemon_vgc_rl.evaluation.battle_runner import run_paired_batch
 from pokemon_vgc_rl.evaluation.metrics import summarize_paired_battles
 
 
-def run_round_robin(
-    env: Gen7SinglesBattleEnv,
-    agents: list[BaseAgent],
-    n_pairs: int = 50,
-    seed: int = 42,
-) -> list[dict[str, Any]]:
-    """Evaluate every unique pair of tournament participants."""
-
+def _validate_participants(agents: list[BaseAgent], n_pairs: int) -> None:
     if len(agents) < 2:
         raise ValueError("At least two agents are required.")
 
@@ -29,6 +22,17 @@ def run_round_robin(
     # Unique names allow us to identify each participant, including different checkpoints of the same model.
     if len(set(names)) != len(names):
         raise ValueError("Agent names must be unique.")
+
+
+def run_round_robin(
+    env: Gen7SinglesBattleEnv,
+    agents: list[BaseAgent],
+    n_pairs: int = 50,
+    seed: int = 42,
+) -> list[dict[str, Any]]:
+    """Evaluate every unique pair of tournament participants."""
+
+    _validate_participants(agents, n_pairs)
 
     results = []
 

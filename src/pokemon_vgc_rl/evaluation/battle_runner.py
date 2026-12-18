@@ -19,7 +19,20 @@ def run_battle(
 
     # Disable reward shaping during evaluation.
     # The final reward should reflect only the battle outcome.
-    env.set_dense_weight(0.0)
+    original_weight = env.dense_weight
+    try:
+        env.set_dense_weight(0.0)
+        return _play_battle(env, agent, seed, team_indices)
+    finally:
+        env.set_dense_weight(original_weight)
+
+
+def _play_battle(
+    env: Gen7SinglesBattleEnv,
+    agent: BaseAgent,
+    seed: int,
+    team_indices: tuple[int, int] | None,
+) -> dict[str, Any]:
 
     # Generate independent seeds for the environment and agent
     # to make their random processes reproducible.
