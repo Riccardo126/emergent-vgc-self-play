@@ -16,11 +16,14 @@ RL_pokemon/
 │       │   ├── teams.py
 │       │   └── battle_env.py
 │       ├── training/              # Module 2: Self-play training & reward annealing (upcoming)
-│       └── evaluation/            # Module 3: Elo tournament & emergent behavior evaluation (upcoming)
+│       └── evaluation/            # Module 3: Paired battles, behavior metrics and Elo tournaments
 ├── tests/
 │   ├── test_engine_smoke.py       # Stack imports, seeded team pool, built-in bots smoke tests
 │   ├── test_actions_gen7.py       # Exhaustive Gen 7 single-battle action & masking tests
-│   └── test_gym_env.py            # Gymnasium check_env, obs/reward checks, MaskablePPO test
+│   ├── test_gym_env.py            # Gymnasium check_env, obs/reward checks, MaskablePPO test
+│   ├── test_evaluation_agents.py
+│   ├── test_evaluation_pipeline.py
+│   └── test_metrics.py
 ├── pyproject.toml
 └── requirements.txt               # Pinned dependencies
 ```
@@ -37,6 +40,10 @@ RL_pokemon/
 - [`tests/test_actions_gen7.py`](tests/test_actions_gen7.py) (21 tests): Verifies every Gen 7 single-battle action and rule — Physical/Special moves, STAB, type effectiveness (`0x` immunity, `0.5x`, `1x`, `2x`/`4x`), priority moves, recoil & drain/heal, status moves (Burn, Poison, Paralysis, Freeze + Fire thaw), self boosts & target debuffs, Protect, Gen 7 weathers (Rain/Sun/Sand) & terrains (Electric/Grassy/Misty/Psychic blocking priority), Trick Room (including speed-order reversal), side conditions & type change, pivot (`self_switch`) & phazing (`force_switch`), voluntary switching across all 5 bench slots in 6v6, switch-before-attack priority & boost reset, fainted-slot masking, PP exhaustion & disabled-move masking with Struggle fallback, simultaneous double switches, and absence of Gen 8/9 gimmicks.
 - [`tests/test_engine_smoke.py`](tests/test_engine_smoke.py) (4 tests): Verifies stack imports, deterministic team pool generation (no Gen 9 Snow), team clone isolation, and built-in `RandomBattlePolicy`, `GreedyBattlePolicy`, and `TreeSearchBattlePolicy` singles battles.
 - [`tests/test_gym_env.py`](tests/test_gym_env.py) (6 tests): Verifies official `gymnasium.utils.env_checker.check_env`, observation bounds/finiteness, imperfect-information isolation, dense-to-sparse reward annealing, turn-limit tie-breaker truncation, and end-to-end `sb3_contrib.MaskablePPO` rollout, training, and masked inference with `strict_action_mask=True`.
+
+- [Evaluation agents](tests/test_evaluation_agents.py) checks legal actions, random sampling and MaskablePPO checkpoint loading.
+- [Evaluation pipeline](tests/test_evaluation_pipeline.py) checks paired runs, reproducibility and CSV replay.
+- [Metrics](tests/test_metrics.py) checks rates, side attribution and incomplete pairs.
 
 ### Configuration
 - [`pyproject.toml`](pyproject.toml): Package metadata, dependency bounds, and `pytest` configuration.
@@ -74,6 +81,28 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m pip install -e . --no-deps --no-build-isolation
 ```
+
+## Evaluation framework
+
+The Gen 7 environment and evaluation pipeline support built-in policies, uniform legal-action baselines and saved MaskablePPO agents. Self-play training and reward annealing experiments still require the training module and trained checkpoints.
+
+### Quick start
+
+After installation, run this example from the repository root. It plays six battles and saves the configuration, battle records and summary. Choose a fresh output directory for each run.
+
+```python
+from pokemon_vgc_rl.evaluation.agents import UniformRandomAgent
+from pokemon_vgc_rl.evaluation.experiment import run_paired_experiment
+
+a, b = UniformRandomAgent(), UniformRandomAgent()
+a.name, b.name = "random_a", "random_b"
+summary = run_paired_experiment(
+    a, b, "results/random_pair", n_pairs=3, seed=42, pool_seed=2026
+)
+print(summary["agent_a"]["outcomes"])
+```
+
+See the [evaluation guide](src/pokemon_vgc_rl/evaluation/README.md) for the training handoff, metric definitions, round-robin tournaments, Elo, cycles and plots.
 
 ## Running the Verification Tests
 
